@@ -104,10 +104,10 @@ export default function Home() {
       </section>
 
       <section id="leaderboard" className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
-        <div className="mb-6 flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-400/10 text-amber-300"><Trophy size={22}/></div><div><h2 className="text-2xl font-black">Campus leaderboard</h2><p className="text-sm text-slate-500">Preview standings — live scores arrive with the backend.</p></div></div>
+        <div className="mb-6 flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-400/10 text-amber-300"><Trophy size={22}/></div><div><h2 className="text-2xl font-black">Campus leaderboard</h2><p className="text-sm text-slate-500">Live campus rankings based on saved player results.</p></div></div>
 <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#111522]">
           {leaderboardLoading ? <p className="px-5 py-8 text-center text-sm text-slate-500">Loading live campus standings…</p> : campusStandings.length ? campusStandings.map((row,i) => <div key={row.campus_name} className="flex items-center gap-4 border-b border-white/5 px-5 py-4 last:border-0"><div className={i === 0 ? "w-7 text-center text-sm font-black text-amber-300" : "w-7 text-center text-sm font-black text-slate-500"}>{String(i+1).padStart(2,"0")}</div><div className={i === 0 ? "grid h-10 w-10 place-items-center rounded-xl bg-amber-400/15 text-xs font-black text-amber-300" : "grid h-10 w-10 place-items-center rounded-xl bg-white/5 text-xs font-black text-slate-300"}>{row.campus_name.split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase()}</div><div className="flex-1"><div className="text-sm font-bold">{row.campus_name}</div><div className="mt-0.5 text-[10px] text-slate-500">{row.player_count} player{row.player_count === 1 ? "" : "s"}</div></div><div className="text-sm font-black tabular-nums text-violet-300">{row.total_points.toLocaleString()} <span className="text-[10px] font-medium text-slate-500">PTS</span></div></div>) : <p className="px-5 py-8 text-center text-sm text-slate-500">No campus scores yet. Create an account, add your university and start playing.</p>}
-        </div>>
+        </div>
       </section>
 
       <footer className="mt-12 border-t border-white/10 px-5 py-8 text-center text-xs text-slate-600">© {new Date().getFullYear()} Campus Wars. Built for the competitive spirit.</footer>
