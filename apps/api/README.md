@@ -20,3 +20,15 @@ Health check: http://127.0.0.1:8000/api/health/
 WebSocket smoke-test endpoint: ws://127.0.0.1:8000/ws/lobby/
 
 The WebSocket consumer is only a connectivity scaffold. Authoritative match state, authentication, Redis channel layers, room membership and anti-cheat validation are not implemented yet.
+
+## Player account API
+
+- `POST /api/games/register/` — create a player account. Send `username`, `email`, `password`, and optional `campus_name`.
+- `POST /api/auth/token/` — exchange username and password for JWT access and refresh tokens.
+- `POST /api/auth/token/refresh/` — refresh an expired access token.
+- `GET /api/games/profile/` — retrieve the signed-in player's profile.
+- `POST /api/games/results/` — save a completed Don't Laugh match. Send `rounds_played: 5` and `rounds_survived: 0..5`; the API calculates the score at 100 points per survived round.
+- `GET /api/games/my-results/` — list the signed-in player's saved matches.
+- `GET /api/games/leaderboard/` — public top-50 player leaderboard.
+
+All endpoints except registration, token issuance, challenge listing, and the public leaderboard require a valid JWT. The current Don't Laugh game uses self-reported survival; server-side score calculation prevents clients from directly submitting an arbitrary points value, but does not independently detect laughter or verify round outcomes.
