@@ -15,6 +15,12 @@ type Room = {
   player_count: number;
   ready_players: string[];
   current_username: string | null;
+  current_round?: number;
+  round_total?: number;
+  challenge?: { title: string; prompt: string; category: string; time_limit_seconds: number; deadline_at: string } | null;
+  answered_players?: string[];
+  scores?: Record<string, number>;
+  round_complete?: boolean;
 };
 
 export default function RoomPage() {
@@ -26,6 +32,9 @@ export default function RoomPage() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [answerSent, setAnswerSent] = useState(false);
+  const submittedRoundRef = useRef(0);
   const socketRef = useRef<WebSocket | null>(null);
 
   const loadRoom = useCallback(async () => {
@@ -61,6 +70,7 @@ export default function RoomPage() {
       const data = JSON.parse(event.data) as Partial<Room> & { type?: string; message?: string };
       if (data.type === "room.state") {
         setRoom((current) => current ? { ...current, ...data } as Room : current);
+        if (typeof data.current_round === "number" && data.current_round !== submittedRoundRef.current) setAnswerSent(false);
       } else if (data.type === "auth.error" || data.type === "room.error") {
         setError(data.message ?? "Room connection failed.");
       }
@@ -78,14 +88,34 @@ export default function RoomPage() {
     };
   }, [loadRoom, code, router]);
 
-  function sendRoomEvent(type: "player.ready" | "game.start", ready?: boolean) {
+  function sendRoomEvent(type: "player.ready" | "game.start" | "round.answer", value?: boolean) {
     const socket = socketRef.current;
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       setError("The live room connection is reconnecting. Try again in a moment.");
       return;
     }
-    socket.send(JSON.stringify(type === "player.ready" ? { type, ready } : { type }));
+    socket.send(JSON.stringify(type === "player.ready" ? { type, ready: value } : type === "round.answer" ? { type, survived: value } : { type }));
   }
+
+
+  useEffect(() => {
+    if (!room?.challenge || room.status !== "playing") {
+      setSecondsLeft(0);
+      return;
+    }
+    const update = () => {
+      const remaining = Math.max(0, Math.ceil((new Date(room.challenge!.deadline_at).getTime() - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining === 0 && !answerSent && submittedRoundRef.current !== room.current_round) {
+        submittedRoundRef.current = room.current_round ?? 0;
+        setAnswerSent(true);
+        sendRoomEvent("round.answer", false);
+      }
+    };
+    update();
+    const timer = window.setInterval(update, 250);
+    return () => window.clearInterval(timer);
+  }, [room?.challenge?.deadline_at, room?.current_round, room?.status, answerSent]);
 
   async function copyInvite() {
     try {
@@ -126,7 +156,19 @@ export default function RoomPage() {
                 <p className="text-sm font-bold">{room.status === "waiting" ? "Waiting for your crew" : room.status === "playing" ? "Match in progress" : "Match completed"}</p>
                 <p className="mt-1 text-xs leading-5 text-slate-400">{socketConnected ? "Live room connection active. Player readiness updates instantly." : "Connecting to the live room service…"} The host can start when at least two players have joined and everyone is ready.</p>
                 {room.status === "waiting" && <div className="mt-4 flex flex-wrap gap-3"><button disabled={!socketConnected} onClick={() => sendRoomEvent("player.ready", !room.ready_players.includes(room.current_username ?? ""))} className="rounded-xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-200 disabled:opacity-40">{room.ready_players.includes(room.current_username ?? "") ? "Cancel ready" : "I am ready"}</button>{room.current_username === room.host_username && <button disabled={!socketConnected || room.player_count < 2 || room.ready_players.length !== room.player_count} onClick={() => sendRoomEvent("game.start")} className="rounded-xl bg-violet-600 px-4 py-3 text-sm font-black disabled:opacity-40">Start match</button>}</div>}
-                {room.status === "playing" && <p className="mt-4 rounded-xl bg-violet-400/10 p-3 text-sm font-bold text-violet-200">Match started. The synchronized game round screen is coming next.</p>}
+                {room.status === "playing" && room.challenge && <div className="mt-5 rounded-2xl border border-fuchsia-300/20 bg-fuchsia-400/5 p-5">
+                  <div className="flex items-center justify-between gap-3"><span className="text-xs font-black tracking-widest text-fuchsia-200">ROUND {room.current_round} / {room.round_total ?? 5}</span><span className="rounded-full bg-black/30 px-3 py-1 font-mono text-sm font-black">{secondsLeft}s</span></div>
+                  <h2 className="mt-4 text-xl font-black">{room.challenge.title}</h2>
+                  <p className="mt-2 leading-7 text-slate-200">{room.challenge.prompt}</p>
+                  <p className="mt-3 text-xs text-slate-400">{room.answered_players?.length ?? 0} of {room.player_count} players have answered</p>
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <button disabled={answerSent || !socketConnected} onClick={() => { submittedRoundRef.current = room.current_round ?? 0; setAnswerSent(true); sendRoomEvent("round.answer", true); }} className="rounded-xl bg-emerald-500 px-4 py-3 text-sm font-black text-slate-950 disabled:opacity-40">I survived 😂</button>
+                    <button disabled={answerSent || !socketConnected} onClick={() => { submittedRoundRef.current = room.current_round ?? 0; setAnswerSent(true); sendRoomEvent("round.answer", false); }} className="rounded-xl bg-rose-500 px-4 py-3 text-sm font-black text-white disabled:opacity-40">I laughed 💀</button>
+                  </div>
+                  {answerSent && <p className="mt-3 text-center text-xs font-bold text-emerald-200">Answer submitted. Waiting for the other players…</p>}
+                  <div className="mt-5 border-t border-white/10 pt-4"><p className="text-xs font-black tracking-widest text-slate-400">LIVE SCORES</p>{room.players.map((player) => <div key={player} className="mt-2 flex justify-between text-sm"><span>{player}</span><strong>{room.scores?.[player] ?? 0} pts</strong></div>)}</div>
+                </div>}
+                {room.status === "completed" && <div className="mt-5 rounded-2xl border border-emerald-300/20 bg-emerald-400/5 p-5"><h2 className="text-xl font-black">Match complete!</h2><p className="mt-2 text-sm text-slate-400">Final scores</p>{room.players.slice().sort((a,b) => (room.scores?.[b] ?? 0) - (room.scores?.[a] ?? 0)).map((player,index) => <div key={player} className="mt-3 flex justify-between rounded-lg bg-white/5 px-3 py-2 text-sm"><span>#{index+1} {player}</span><strong>{room.scores?.[player] ?? 0} pts</strong></div>)}</div>}
               </div>
             </>}
           </div>
