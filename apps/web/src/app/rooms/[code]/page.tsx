@@ -88,14 +88,14 @@ export default function RoomPage() {
     };
   }, [loadRoom, code, router]);
 
-  function sendRoomEvent(type: "player.ready" | "game.start" | "round.answer", value?: boolean) {
+  const sendRoomEvent = useCallback((type: "player.ready" | "game.start" | "round.answer", value?: boolean) => {
     const socket = socketRef.current;
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       setError("The live room connection is reconnecting. Try again in a moment.");
       return;
     }
     socket.send(JSON.stringify(type === "player.ready" ? { type, ready: value } : type === "round.answer" ? { type, survived: value } : { type }));
-  }
+  }, []);
 
 
   useEffect(() => {
@@ -115,7 +115,7 @@ export default function RoomPage() {
     update();
     const timer = window.setInterval(update, 250);
     return () => window.clearInterval(timer);
-  }, [room?.challenge?.deadline_at, room?.current_round, room?.status, answerSent]);
+  }, [room?.challenge?.deadline_at, room?.current_round, room?.status, answerSent, sendRoomEvent]);
 
   async function copyInvite() {
     try {
