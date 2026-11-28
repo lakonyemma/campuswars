@@ -42,3 +42,14 @@ All endpoints except registration, token issuance, challenge listing, and the pu
 - `GET /api/games/rooms/{code}/` — retrieve a room lobby; only members can view it.
 
 Room creation and joining are implemented. The current lobby refreshes by polling every four seconds; synchronized live match state and WebSocket room events are still future work.
+
+
+## Room WebSocket protocol
+
+Connect to `ws://127.0.0.1:8000/ws/rooms/{CODE}/`. After connecting, send an `auth` message containing the JWT access token. Once authenticated as a room member, the server sends `room.state` snapshots.
+
+Supported client events:
+- `player.ready` with a boolean `ready` value.
+- `game.start` from the room host after at least two players have joined and every member is ready.
+
+Room state updates are broadcast to all connected members. Configure `REDIS_URL` to use Redis-backed Channels in a multi-process deployment; without it, the API uses an in-memory channel layer suitable only for local development and single-process testing.
