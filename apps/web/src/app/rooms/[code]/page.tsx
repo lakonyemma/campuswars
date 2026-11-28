@@ -98,13 +98,11 @@ export default function RoomPage() {
   }, []);
 
 
+  const challengeDeadline = room?.challenge?.deadline_at;
   useEffect(() => {
-    if (!room?.challenge || room.status !== "playing") {
-      setSecondsLeft(0);
-      return;
-    }
+    if (!challengeDeadline || room?.status !== "playing") return;
     const update = () => {
-      const remaining = Math.max(0, Math.ceil((new Date(room.challenge!.deadline_at).getTime() - Date.now()) / 1000));
+      const remaining = Math.max(0, Math.ceil((new Date(challengeDeadline).getTime() - Date.now()) / 1000));
       setSecondsLeft(remaining);
       if (remaining === 0 && !answerSent && submittedRoundRef.current !== room.current_round) {
         submittedRoundRef.current = room.current_round ?? 0;
@@ -115,7 +113,7 @@ export default function RoomPage() {
     update();
     const timer = window.setInterval(update, 250);
     return () => window.clearInterval(timer);
-  }, [room?.challenge?.deadline_at, room?.current_round, room?.status, answerSent, sendRoomEvent]);
+  }, [challengeDeadline, room?.current_round, room?.status, answerSent, sendRoomEvent]);
 
   async function copyInvite() {
     try {
