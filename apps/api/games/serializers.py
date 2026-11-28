@@ -68,3 +68,39 @@ class GameResultSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data["score"] = validated_data["rounds_survived"] * 100
         return GameResult.objects.create(user=self.context["request"].user, **validated_data)
+
+
+
+from .models import GameRoom, RoomMembership
+
+
+class GameRoomSerializer(serializers.ModelSerializer):
+    host_username = serializers.CharField(source="host.username", read_only=True)
+    players = serializers.SerializerMethodField()
+    player_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GameRoom
+        fields = ("code", "status", "max_players", "host_username", "players", "player_count", "created_at")
+        read_only_fields = ("code", "status", "host_username", "players", "player_count", "created_at")
+
+    def get_players(self, room):
+        return [membership.user.username for membership in room.memberships.select_related("user")]
+
+    def get_player_count(self, room):
+        return room.memberships.count()
+
+    def create(self, validated_data):
+        from django.db import transaction
+
+        with transaction.atomic():
+            room = GameRoom.objects.create(host=self.context["request"].user, **validated_data)
+            RoomMembership.objects.create(room=room, user=self.context["request"].user)
+        return room
+
+
+class RoomJoinSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=6, min_length=6)
+
+    def validate_code(self, value):
+        return value.strip().upper()
