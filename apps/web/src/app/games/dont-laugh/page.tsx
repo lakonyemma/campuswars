@@ -46,10 +46,10 @@ export default function DontLaughPage() {
     return data;
   }, []);
 
-  const showLoadError = () => {
+  const showLoadError = useCallback(() => {
     setError("We couldn't load the challenge deck. Make sure the Django API is running and the starter challenges have been seeded.");
     setPhase("error");
-  };
+  }, []);
 
   const retryChallenges = async () => {
     setPhase("loading");
@@ -77,7 +77,7 @@ export default function DontLaughPage() {
     return () => {
       active = false;
     };
-  }, [loadChallenges]);
+  }, [loadChallenges, showLoadError]);
 
   useEffect(() => {
     if (phase !== "playing") return;
