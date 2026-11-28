@@ -1,0 +1,39 @@
+databases:
+  - name: campuswars-db
+    plan: basic
+    databaseName: campuswars
+    user: campuswars
+
+  - name: campuswars-redis
+    plan: starter
+    type: keyvalue
+    maxmemoryPolicy: allkeys-lru
+
+services:
+  - type: web
+    name: campuswars-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health/
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_ALLOWED_HOSTS
+        value: campuswars-api.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: campuswars-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: campuswars-redis
+          property: connectionString
