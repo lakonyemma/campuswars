@@ -74,6 +74,7 @@ class GameRoom(models.Model):
     host = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="hosted_game_rooms")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.WAITING)
     max_players = models.PositiveSmallIntegerField(default=8)
+    current_round = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -81,6 +82,21 @@ class GameRoom(models.Model):
 
     def __str__(self):
         return f"Room {self.code}"
+
+
+class RoomMatchRound(models.Model):
+    room = models.ForeignKey(GameRoom, on_delete=models.CASCADE, related_name="match_rounds")
+    round_number = models.PositiveSmallIntegerField()
+    challenge = models.ForeignKey(Challenge, on_delete=models.PROTECT, related_name="room_rounds")
+    started_at = models.DateTimeField()
+    deadline_at = models.DateTimeField()
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("round_number",)
+        constraints = [
+            models.UniqueConstraint(fields=("room", "round_number"), name="unique_room_round"),
+        ]
 
 
 class RoomMembership(models.Model):
@@ -97,3 +113,18 @@ class RoomMembership(models.Model):
 
     def __str__(self):
         return f"{self.user.username} in {self.room.code}"
+
+
+
+class RoomRoundAnswer(models.Model):
+    match_round = models.ForeignKey(RoomMatchRound, on_delete=models.CASCADE, related_name="answers")
+    membership = models.ForeignKey(RoomMembership, on_delete=models.CASCADE, related_name="round_answers")
+    survived = models.BooleanField()
+    points = models.PositiveSmallIntegerField(default=0)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("match_round", "membership"), name="unique_round_player_answer"),
+        ]
+        ordering = ("submitted_at",)
