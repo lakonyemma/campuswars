@@ -84,3 +84,46 @@ class CampusLeaderboardTests(TestCase):
         self.assertEqual(response.data[0]["campus_name"], "Makerere University")
         self.assertEqual(response.data[0]["total_points"], 700)
         self.assertEqual(response.data[0]["player_count"], 2)
+
+
+class MultiplayerRoomTests(TestCase):
+    def setUp(self):
+        self.host = User.objects.create_user(username="room_host", password="A-strong-password-927!")
+        self.guest = User.objects.create_user(username="room_guest", password="A-strong-password-927!")
+        self.client = APIClient()
+
+    def test_authenticated_player_can_create_room(self):
+        self.client.force_authenticate(user=self.host)
+        response = self.client.post("/api/games/rooms/", {"max_players": 4}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["player_count"], 1)
+        self.assertEqual(response.data["host_username"], "room_host")
+
+    def test_player_can_join_room_and_repeat_join_is_safe(self):
+        from .models import GameRoom, RoomMembership
+        room = GameRoom.objects.create(host=self.host, max_players=3)
+        RoomMembership.objects.create(room=room, user=self.host)
+        self.client.force_authenticate(user=self.guest)
+        first = self.client.post("/api/games/rooms/join/", {"code": room.code.lower()}, format="json")
+        second = self.client.post("/api/games/rooms/join/", {"code": room.code}, format="json")
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(RoomMembership.objects.filter(room=room).count(), 2)
+
+    def test_full_room_rejects_additional_player(self):
+        from .models import GameRoom, RoomMembership
+        room = GameRoom.objects.create(host=self.host, max_players=2)
+        RoomMembership.objects.create(room=room, user=self.host)
+        other = User.objects.create_user(username="already_in", password="A-strong-password-927!")
+        RoomMembership.objects.create(room=room, user=other)
+        self.client.force_authenticate(user=self.guest)
+        response = self.client.post("/api/games/rooms/join/", {"code": room.code}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_room_detail_is_only_visible_to_members(self):
+        from .models import GameRoom, RoomMembership
+        room = GameRoom.objects.create(host=self.host)
+        RoomMembership.objects.create(room=room, user=self.host)
+        self.client.force_authenticate(user=self.guest)
+        response = self.client.get(f"/api/games/rooms/{room.code}/")
+        self.assertEqual(response.status_code, 404)
