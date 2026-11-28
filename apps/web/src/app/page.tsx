@@ -3,8 +3,7 @@
 import { useState } from "react";
 import {
   Swords, Trophy, Users, Zap, Gamepad2, Laugh, Brain,
-  Timer, Crown, Flame, ChevronRight, Plus, Play, Shield,
-  Sparkles, GraduationCap, Medal
+  Crown, Flame, ChevronRight, Play, Sparkles, GraduationCap
 } from "lucide-react";
 
 const modes = [
