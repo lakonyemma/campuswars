@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Challenge, GameResult, PlayerProfile
+from .models import Challenge, GameResult, GameRoom, PlayerProfile, RoomMembership
 
 
 @admin.register(Challenge)
@@ -22,3 +22,17 @@ class GameResultAdmin(admin.ModelAdmin):
     list_filter = ("game_code", "created_at")
     search_fields = ("user__username",)
     readonly_fields = ("created_at",)
+
+
+
+@admin.register(GameRoom)
+class GameRoomAdmin(admin.ModelAdmin):
+    list_display = ("code", "host", "status", "max_players", "created_at")
+    list_filter = ("status", "created_at")
+    search_fields = ("code", "host__username")
+
+
+@admin.register(RoomMembership)
+class RoomMembershipAdmin(admin.ModelAdmin):
+    list_display = ("room", "user", "joined_at")
+    search_fields = ("room__code", "user__username")
