@@ -39,7 +39,7 @@ export default function Home() {
           <nav className="hidden items-center gap-7 text-sm text-slate-400 md:flex">
             <a className="text-white" href="#arena">Game arena</a><a href="#campus" className="transition hover:text-white">Campus league</a><a href="#leaderboard" className="transition hover:text-white">Leaderboard</a>
           </nav>
-          <button onClick={() => setNotice("Account creation is coming in the authentication milestone.")} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-violet-100">Sign in</button>
+          <button onClick={() => router.push("/account")} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-violet-100">Sign in</button>
         </div>
       </header>
 
