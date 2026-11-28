@@ -84,6 +84,11 @@ class GameRoomSerializer(serializers.ModelSerializer):
         fields = ("code", "status", "max_players", "host_username", "players", "player_count", "created_at")
         read_only_fields = ("code", "status", "host_username", "players", "player_count", "created_at")
 
+    def validate_max_players(self, value):
+        if value < 2 or value > 8:
+            raise serializers.ValidationError("Rooms must allow between 2 and 8 players.")
+        return value
+
     def get_players(self, room):
         return [membership.user.username for membership in room.memberships.select_related("user")]
 
