@@ -39,9 +39,12 @@ export default function RoomPage() {
   }, [code]);
 
   useEffect(() => {
-    void loadRoom();
+    const initial = window.setTimeout(() => void loadRoom(), 0);
     const interval = window.setInterval(() => void loadRoom(), 4000);
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(interval);
+    };
   }, [loadRoom]);
 
   async function copyInvite() {
