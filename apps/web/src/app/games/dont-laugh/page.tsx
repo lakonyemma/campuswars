@@ -37,8 +37,6 @@ export default function DontLaughPage() {
   const [error, setError] = useState("");
 
   const loadChallenges = useCallback(async () => {
-    setPhase("loading");
-    setError("");
     try {
       const response = await fetch(`${API_URL}/api/games/challenges/`, { cache: "no-store" });
       if (!response.ok) throw new Error("The challenge service could not be reached.");
@@ -60,14 +58,16 @@ export default function DontLaughPage() {
 
   useEffect(() => {
     if (phase !== "playing") return;
-    if (secondsLeft <= 0) {
-      setLastSurvived(true);
-      setSurvived((value) => value + 1);
-      setScore((value) => value + 100);
-      setPhase("round-result");
-      return;
-    }
-    const timer = window.setTimeout(() => setSecondsLeft((value) => value - 1), 1000);
+    const timer = window.setTimeout(() => {
+      if (secondsLeft <= 1) {
+        setLastSurvived(true);
+        setSurvived((value) => value + 1);
+        setScore((value) => value + 100);
+        setPhase("round-result");
+      } else {
+        setSecondsLeft((value) => value - 1);
+      }
+    }, 1000);
     return () => window.clearTimeout(timer);
   }, [phase, secondsLeft]);
 
@@ -152,7 +152,7 @@ export default function DontLaughPage() {
                 <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-rose-400/10 text-rose-300"><X size={26} /></div>
                 <h2 className="mt-5 text-xl font-black">Arena unavailable</h2>
                 <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">{error}</p>
-                <button onClick={() => void loadChallenges()} className="mt-6 rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold transition hover:bg-violet-500">Try again</button>
+                <button onClick={() => { setPhase("loading"); void loadChallenges(); }} className="mt-6 rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold transition hover:bg-violet-500">Try again</button>
               </div>
             )}
 
