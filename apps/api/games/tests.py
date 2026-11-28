@@ -161,6 +161,11 @@ class RoomWebSocketTests(TransactionTestCase):
         room = await database_sync_to_async(GameRoom.objects.create)(host=host)
         await database_sync_to_async(RoomMembership.objects.create)(room=room, user=host, is_ready=True)
         await database_sync_to_async(RoomMembership.objects.create)(room=room, user=guest, is_ready=True)
+        for index in range(5):
+            await database_sync_to_async(Challenge.objects.create)(
+                title=f"Start challenge {index + 1}", prompt=f"Prompt {index + 1}",
+                time_limit_seconds=30, is_active=True,
+            )
         token = await database_sync_to_async(lambda: str(RefreshToken.for_user(host).access_token))()
         communicator = WebsocketCommunicator(application, f"/ws/rooms/{room.code}/")
         connected, _ = await communicator.connect()
