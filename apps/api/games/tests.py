@@ -69,3 +69,18 @@ class PlayerAccountTests(TestCase):
         self.assertEqual(len(own.data), 1)
         self.assertEqual(board.status_code, 200)
         self.assertEqual(board.data[0]["total_points"], 500)
+
+
+class CampusLeaderboardTests(TestCase):
+    def test_campus_totals_are_aggregated(self):
+        first = User.objects.create_user(username="campus_one", password="A-strong-password-927!")
+        second = User.objects.create_user(username="campus_two", password="A-strong-password-927!")
+        PlayerProfile.objects.create(user=first, campus_name="Makerere University")
+        PlayerProfile.objects.create(user=second, campus_name="Makerere University")
+        GameResult.objects.create(user=first, rounds_played=5, rounds_survived=4, score=400)
+        GameResult.objects.create(user=second, rounds_played=5, rounds_survived=3, score=300)
+        response = APIClient().get("/api/games/campus-leaderboard/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data[0]["campus_name"], "Makerere University")
+        self.assertEqual(response.data[0]["total_points"], 700)
+        self.assertEqual(response.data[0]["player_count"], 2)
