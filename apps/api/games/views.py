@@ -1,8 +1,11 @@
+from django.db import transaction
 from django.db.models import Count, Sum
+from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions
 from rest_framework.response import Response
-from .models import Challenge, GameResult, PlayerProfile
-from .serializers import ChallengeSerializer, GameResultSerializer, PlayerProfileSerializer, RegisterSerializer
+from rest_framework.views import APIView
+from .models import Challenge, GameResult, GameRoom, PlayerProfile, RoomMembership
+from .serializers import ChallengeSerializer, GameResultSerializer, GameRoomSerializer, PlayerProfileSerializer, RegisterSerializer, RoomJoinSerializer
 
 
 class ChallengeListView(generics.ListAPIView):
@@ -76,3 +79,36 @@ class CampusLeaderboardView(generics.GenericAPIView):
             .order_by("-total_points", "campus_name")[:50]
         )
         return Response(list(rows))
+
+
+
+class RoomCreateView(generics.CreateAPIView):
+    serializer_class = GameRoomSerializer
+    permission_classes = (permissions.IsAuthenticated,)
+
+
+class RoomJoinView(APIView):
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def post(self, request):
+        serializer = RoomJoinSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            room = get_object_or_404(GameRoom.objects.select_for_update(), code=serializer.validated_data["code"])
+            if room.status != GameRoom.Status.WAITING:
+                return Response({"detail": "This room is no longer accepting players."}, status=400)
+            if RoomMembership.objects.filter(room=room, user=request.user).exists():
+                return Response(GameRoomSerializer(room).data)
+            if room.memberships.count() >= room.max_players:
+                return Response({"detail": "This room is full."}, status=400)
+            RoomMembership.objects.create(room=room, user=request.user)
+        return Response(GameRoomSerializer(room).data)
+
+
+class RoomDetailView(generics.RetrieveAPIView):
+    serializer_class = GameRoomSerializer
+    permission_classes = (permissions.IsAuthenticated,)
+    lookup_field = "code"
+
+    def get_queryset(self):
+        return GameRoom.objects.prefetch_related("memberships__user")
