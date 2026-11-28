@@ -30,5 +30,6 @@ The WebSocket consumer is only a connectivity scaffold. Authoritative match stat
 - `POST /api/games/results/` — save a completed Don't Laugh match. Send `rounds_played: 5` and `rounds_survived: 0..5`; the API calculates the score at 100 points per survived round.
 - `GET /api/games/my-results/` — list the signed-in player's saved matches.
 - `GET /api/games/leaderboard/` — public top-50 player leaderboard.
+- `GET /api/games/campus-leaderboard/` — public campus totals ranked by accumulated player scores.
 
 All endpoints except registration, token issuance, challenge listing, and the public leaderboard require a valid JWT. The current Don't Laugh game uses self-reported survival; server-side score calculation prevents clients from directly submitting an arbitrary points value, but does not independently detect laughter or verify round outcomes.
