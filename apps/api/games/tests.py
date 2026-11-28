@@ -127,3 +127,45 @@ class MultiplayerRoomTests(TestCase):
         self.client.force_authenticate(user=self.guest)
         response = self.client.get(f"/api/games/rooms/{room.code}/")
         self.assertEqual(response.status_code, 404)
+
+
+from channels.db import database_sync_to_async
+from channels.testing import WebsocketCommunicator
+from rest_framework_simplejwt.tokens import RefreshToken
+from config.asgi import application
+from django.test import TransactionTestCase
+
+
+class RoomWebSocketTests(TransactionTestCase):
+    async def test_authenticated_player_can_toggle_ready(self):
+        host = await database_sync_to_async(User.objects.create_user)(username="socket_host", password="A-strong-password-927!")
+        room = await database_sync_to_async(GameRoom.objects.create)(host=host)
+        await database_sync_to_async(RoomMembership.objects.create)(room=room, user=host)
+        token = await database_sync_to_async(lambda: str(RefreshToken.for_user(host).access_token))()
+        communicator = WebsocketCommunicator(application, f"/ws/rooms/{room.code}/")
+        connected, _ = await communicator.connect()
+        self.assertTrue(connected)
+        await communicator.send_json_to({"type": "auth", "token": token})
+        initial = await communicator.receive_json_from()
+        self.assertEqual(initial["type"], "room.state")
+        await communicator.send_json_to({"type": "player.ready", "ready": True})
+        updated = await communicator.receive_json_from()
+        self.assertIn("socket_host", updated["ready_players"])
+        await communicator.disconnect()
+
+    async def test_host_can_start_when_all_members_are_ready(self):
+        host = await database_sync_to_async(User.objects.create_user)(username="socket_captain", password="A-strong-password-927!")
+        guest = await database_sync_to_async(User.objects.create_user)(username="socket_guest", password="A-strong-password-927!")
+        room = await database_sync_to_async(GameRoom.objects.create)(host=host)
+        await database_sync_to_async(RoomMembership.objects.create)(room=room, user=host, is_ready=True)
+        await database_sync_to_async(RoomMembership.objects.create)(room=room, user=guest, is_ready=True)
+        token = await database_sync_to_async(lambda: str(RefreshToken.for_user(host).access_token))()
+        communicator = WebsocketCommunicator(application, f"/ws/rooms/{room.code}/")
+        connected, _ = await communicator.connect()
+        self.assertTrue(connected)
+        await communicator.send_json_to({"type": "auth", "token": token})
+        await communicator.receive_json_from()
+        await communicator.send_json_to({"type": "game.start"})
+        state = await communicator.receive_json_from()
+        self.assertEqual(state["status"], "playing")
+        await communicator.disconnect()
