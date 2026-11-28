@@ -98,11 +98,11 @@ class RoomJoinView(APIView):
             if room.status != GameRoom.Status.WAITING:
                 return Response({"detail": "This room is no longer accepting players."}, status=400)
             if RoomMembership.objects.filter(room=room, user=request.user).exists():
-                return Response(GameRoomSerializer(room).data)
+                return Response(GameRoomSerializer(room, context={"request": request}).data)
             if room.memberships.count() >= room.max_players:
                 return Response({"detail": "This room is full."}, status=400)
             RoomMembership.objects.create(room=room, user=request.user)
-        return Response(GameRoomSerializer(room).data)
+        return Response(GameRoomSerializer(room, context={"request": request}).data)
 
 
 class RoomDetailView(generics.RetrieveAPIView):
