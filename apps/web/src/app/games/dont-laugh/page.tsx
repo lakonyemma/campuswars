@@ -36,24 +36,47 @@ export default function DontLaughPage() {
   const [lastSurvived, setLastSurvived] = useState<boolean | null>(null);
   const [error, setError] = useState("");
 
-  const loadChallenges = useCallback(async () => {
+  const loadChallenges = useCallback(async (): Promise<Challenge[]> => {
+    const response = await fetch(`${API_URL}/api/games/challenges/`, { cache: "no-store" });
+    if (!response.ok) throw new Error("The challenge service could not be reached.");
+    const data: Challenge[] = await response.json();
+    if (data.length < ROUNDS_PER_GAME) {
+      throw new Error("The challenge deck needs at least five active prompts. Run the seed_challenges command on the API.");
+    }
+    return data;
+  }, []);
+
+  const showLoadError = () => {
+    setError("We couldn't load the challenge deck. Make sure the Django API is running and the starter challenges have been seeded.");
+    setPhase("error");
+  };
+
+  const retryChallenges = async () => {
+    setPhase("loading");
     try {
-      const response = await fetch(`${API_URL}/api/games/challenges/`, { cache: "no-store" });
-      if (!response.ok) throw new Error("The challenge service could not be reached.");
-      const data: Challenge[] = await response.json();
-      if (data.length < ROUNDS_PER_GAME) {
-        throw new Error("The challenge deck needs at least five active prompts. Run the seed_challenges command on the API.");
-      }
+      const data = await loadChallenges();
       setChallenges(data);
       setPhase("ready");
     } catch {
-      setError("We couldn't load the challenge deck. Make sure the Django API is running and the starter challenges have been seeded.");
-      setPhase("error");
+      showLoadError();
     }
-  }, []);
+  };
 
   useEffect(() => {
-    void loadChallenges();
+    let active = true;
+    loadChallenges()
+      .then((data) => {
+        if (active) {
+          setChallenges(data);
+          setPhase("ready");
+        }
+      })
+      .catch(() => {
+        if (active) showLoadError();
+      });
+    return () => {
+      active = false;
+    };
   }, [loadChallenges]);
 
   useEffect(() => {
@@ -152,7 +175,7 @@ export default function DontLaughPage() {
                 <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-rose-400/10 text-rose-300"><X size={26} /></div>
                 <h2 className="mt-5 text-xl font-black">Arena unavailable</h2>
                 <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">{error}</p>
-                <button onClick={() => { setPhase("loading"); void loadChallenges(); }} className="mt-6 rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold transition hover:bg-violet-500">Try again</button>
+                <button onClick={() => void retryChallenges()} className="mt-6 rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold transition hover:bg-violet-500">Try again</button>
               </div>
             )}
 
