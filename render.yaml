@@ -4,12 +4,12 @@ databases:
     databaseName: campuswars
     user: campuswars
 
-  - name: campuswars-redis
+services:
+  - type: keyvalue
+    name: campuswars-redis
     plan: starter
-    type: keyvalue
     maxmemoryPolicy: allkeys-lru
 
-services:
   - type: web
     name: campuswars-api
     runtime: docker
