@@ -1,23 +1,16 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
-from .models import Challenge
+from .models import Challenge, GameResult, PlayerProfile
+
+User = get_user_model()
 
 
 class ChallengeListTests(TestCase):
     def setUp(self):
         self.client = APIClient()
-        Challenge.objects.create(
-            title="Active prompt",
-            prompt="A deliberately silly test prompt.",
-            category=Challenge.Category.ONE_LINER,
-            difficulty=Challenge.Difficulty.EASY,
-            is_active=True,
-        )
-        Challenge.objects.create(
-            title="Hidden prompt",
-            prompt="This should not be returned.",
-            is_active=False,
-        )
+        Challenge.objects.create(title="Active prompt", prompt="A deliberately silly test prompt.", category=Challenge.Category.ONE_LINER, difficulty=Challenge.Difficulty.EASY, is_active=True)
+        Challenge.objects.create(title="Hidden prompt", prompt="This should not be returned.", is_active=False)
 
     def test_active_challenges_are_public(self):
         response = self.client.get("/api/games/challenges/")
@@ -29,3 +22,50 @@ class ChallengeListTests(TestCase):
         response = self.client.get("/api/games/challenges/?category=one_liner")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data), 1)
+
+
+class PlayerAccountTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_registration_creates_user_and_profile(self):
+        response = self.client.post("/api/games/register/", {"username": "emma_player", "email": "emma@example.com", "password": "A-strong-password-927!", "campus_name": "Makerere University"}, format="json")
+        self.assertEqual(response.status_code, 201)
+        user = User.objects.get(username="emma_player")
+        self.assertTrue(user.check_password("A-strong-password-927!"))
+        self.assertEqual(user.player_profile.campus_name, "Makerere University")
+
+    def test_registration_rejects_duplicate_email(self):
+        User.objects.create_user(username="first", email="same@example.com", password="A-strong-password-927!")
+        response = self.client.post("/api/games/register/", {"username": "second", "email": "SAME@example.com", "password": "A-strong-password-927!"}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_game_result_requires_authentication(self):
+        response = self.client.post("/api/games/results/", {"rounds_played": 5, "rounds_survived": 3}, format="json")
+        self.assertEqual(response.status_code, 401)
+
+    def test_authenticated_game_result_computes_score_on_server(self):
+        user = User.objects.create_user(username="scorer", password="A-strong-password-927!")
+        self.client.force_authenticate(user=user)
+        response = self.client.post("/api/games/results/", {"rounds_played": 5, "rounds_survived": 4, "score": 999999}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["score"], 400)
+        self.assertEqual(GameResult.objects.get(user=user).score, 400)
+
+    def test_result_rejects_invalid_round_counts(self):
+        user = User.objects.create_user(username="invalid", password="A-strong-password-927!")
+        self.client.force_authenticate(user=user)
+        response = self.client.post("/api/games/results/", {"rounds_played": 5, "rounds_survived": 6}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_player_can_read_own_results_and_public_leaderboard(self):
+        user = User.objects.create_user(username="leader", password="A-strong-password-927!")
+        PlayerProfile.objects.create(user=user, campus_name="Kyambogo University")
+        GameResult.objects.create(user=user, rounds_played=5, rounds_survived=5, score=500)
+        self.client.force_authenticate(user=user)
+        own = self.client.get("/api/games/my-results/")
+        board = self.client.get("/api/games/leaderboard/")
+        self.assertEqual(own.status_code, 200)
+        self.assertEqual(len(own.data), 1)
+        self.assertEqual(board.status_code, 200)
+        self.assertEqual(board.data[0]["total_points"], 500)
