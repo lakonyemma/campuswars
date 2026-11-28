@@ -111,4 +111,4 @@ class RoomDetailView(generics.RetrieveAPIView):
     lookup_field = "code"
 
     def get_queryset(self):
-        return GameRoom.objects.prefetch_related("memberships__user")
+        return GameRoom.objects.prefetch_related("memberships__user").filter(memberships__user=self.request.user)
