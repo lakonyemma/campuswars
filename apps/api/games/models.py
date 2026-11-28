@@ -53,3 +53,46 @@ class GameResult(models.Model):
 
     def __str__(self):
         return f"{self.user.username}: {self.score} points"
+
+
+
+def generate_room_code():
+    import secrets
+    import string
+
+    alphabet = string.ascii_uppercase + "23456789"
+    return "".join(secrets.choice(alphabet) for _ in range(6))
+
+
+class GameRoom(models.Model):
+    class Status(models.TextChoices):
+        WAITING = "waiting", "Waiting"
+        PLAYING = "playing", "Playing"
+        COMPLETED = "completed", "Completed"
+
+    code = models.CharField(max_length=6, unique=True, default=generate_room_code)
+    host = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="hosted_game_rooms")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.WAITING)
+    max_players = models.PositiveSmallIntegerField(default=8)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"Room {self.code}"
+
+
+class RoomMembership(models.Model):
+    room = models.ForeignKey(GameRoom, on_delete=models.CASCADE, related_name="memberships")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="room_memberships")
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("joined_at",)
+        constraints = [
+            models.UniqueConstraint(fields=("room", "user"), name="unique_room_player"),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} in {self.room.code}"
