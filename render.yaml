@@ -1,0 +1,37 @@
+databases:
+  - name: campuswars-db
+    plan: free
+    region: frankfurt
+    databaseName: campuswars
+    user: campuswars
+
+services:
+  - type: keyvalue
+    name: campuswars-redis
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+  - type: web
+    name: campuswars-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health/
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: campuswars-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: campuswars-redis
+          property: connectionString

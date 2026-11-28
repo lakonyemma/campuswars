@@ -8,6 +8,7 @@ from channels.routing import ProtocolTypeRouter, URLRouter
 from channels.auth import AuthMiddlewareStack
 from django.urls import path
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from games.routing import websocket_urlpatterns
 
 
 class LobbyConsumer(AsyncJsonWebsocketConsumer):
@@ -23,5 +24,6 @@ application = ProtocolTypeRouter({
     "http": django_asgi_app,
     "websocket": AuthMiddlewareStack(URLRouter([
         path("ws/lobby/", LobbyConsumer.as_asgi()),
+        *websocket_urlpatterns,
     ])),
 })
