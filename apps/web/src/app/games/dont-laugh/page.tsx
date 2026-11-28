@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { authenticatedFetch, getAccessToken } from "@/lib/auth";
 import Link from "next/link";
 import { ArrowLeft, Clock3, Laugh, RotateCcw, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
 
@@ -35,6 +36,8 @@ export default function DontLaughPage() {
   const [survived, setSurvived] = useState(0);
   const [lastSurvived, setLastSurvived] = useState<boolean | null>(null);
   const [error, setError] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
+  const saveStarted = useRef(false);
 
   const loadChallenges = useCallback(async (): Promise<Challenge[]> => {
     const response = await fetch(`${API_URL}/api/games/challenges/`, { cache: "no-store" });
@@ -101,6 +104,8 @@ export default function DontLaughPage() {
     setScore(0);
     setSurvived(0);
     setLastSurvived(null);
+    setSaveMessage("");
+    saveStarted.current = false;
     setSecondsLeft(selected[0].time_limit_seconds);
     setPhase("playing");
   };
@@ -118,6 +123,20 @@ export default function DontLaughPage() {
   const continueGame = () => {
     if (roundIndex + 1 >= rounds.length) {
       setPhase("complete");
+      if (!saveStarted.current) {
+        saveStarted.current = true;
+        if (!getAccessToken()) {
+          setSaveMessage("Sign in to save this result to your player profile and campus leaderboard.");
+        } else {
+          void authenticatedFetch("/api/games/results/", {
+            method: "POST",
+            body: JSON.stringify({ game_code: "dont_laugh", rounds_played: rounds.length, rounds_survived: survived }),
+          }).then((response) => {
+            if (!response.ok) throw new Error("Your score could not be saved.");
+            setSaveMessage("Your score has been saved to your player record.");
+          }).catch(() => setSaveMessage("We couldn't save your score. Sign in again and try another match."));
+        }
+      }
       return;
     }
     const nextIndex = roundIndex + 1;
@@ -226,6 +245,8 @@ export default function DontLaughPage() {
                 <p className="mt-6 text-xs font-black tracking-[.22em] text-amber-300">SOLO ARENA COMPLETE</p>
                 <h2 className="mt-2 text-5xl font-black tracking-tight">{score}<span className="ml-2 text-lg text-slate-500">PTS</span></h2>
                 <p className="mt-3 text-slate-300">You survived {survived} out of {rounds.length} rounds.</p>
+                {saveMessage && <p role="status" className="mx-auto mt-4 max-w-md text-sm text-violet-200">{saveMessage} {!getAccessToken() && <Link href="/account" className="font-bold underline underline-offset-4">Sign in / create account</Link>}</p>}
+                {getAccessToken() && <p className="mt-2 text-xs text-slate-500">Your result is submitted to your account.</p>}
                 <p className="mt-2 text-sm text-slate-500">{score === 500 ? "Unshakeable! The campus champion has arrived." : score >= 300 ? "Impressive composure. You're climbing the ranks." : "Practice makes perfect. Challenge yourself again."}</p>
                 <div className="mt-8 flex flex-wrap justify-center gap-3">
                   <button onClick={startGame} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3.5 font-bold transition hover:bg-violet-500"><RotateCcw size={17}/> Play again</button>
@@ -235,7 +256,7 @@ export default function DontLaughPage() {
             )}
           </div>
         </section>
-        <p className="mt-5 text-center text-xs leading-5 text-slate-600">Solo Arena preview · Scores are currently held in this browser session and are not yet submitted to campus rankings.</p>
+        <p className="mt-5 text-center text-xs leading-5 text-slate-600">Solo Arena · Sign in to save results and appear on the player leaderboard.</p>
       </div>
     </main>
   );
