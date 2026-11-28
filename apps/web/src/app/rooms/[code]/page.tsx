@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { getAccessToken } from "@/lib/auth";
+import { authenticatedFetch, getAccessToken } from "@/lib/auth";
 import { ArrowLeft, Check, Copy, Crown, Users } from "lucide-react";
-import { authenticatedFetch } from "@/lib/auth";
 
 type Room = {
   code: string;
