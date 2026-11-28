@@ -172,3 +172,76 @@ class RoomWebSocketTests(TransactionTestCase):
         state = await communicator.receive_json_from()
         self.assertEqual(state["status"], "playing")
         await communicator.disconnect()
+
+
+class MultiplayerMatchEngineTests(TransactionTestCase):
+    async def test_match_runs_five_synchronized_rounds_and_records_scores(self):
+        host = await database_sync_to_async(User.objects.create_user)(username="match_host", password="A-strong-password-927!")
+        guest = await database_sync_to_async(User.objects.create_user)(username="match_guest", password="A-strong-password-927!")
+        room = await database_sync_to_async(GameRoom.objects.create)(host=host)
+        await database_sync_to_async(RoomMembership.objects.create)(room=room, user=host, is_ready=True)
+        await database_sync_to_async(RoomMembership.objects.create)(room=room, user=guest, is_ready=True)
+        for index in range(5):
+            await database_sync_to_async(Challenge.objects.create)(
+                title=f"Round {index + 1}", prompt=f"Funny prompt {index + 1}",
+                time_limit_seconds=30, is_active=True,
+            )
+        host_token = await database_sync_to_async(lambda: str(RefreshToken.for_user(host).access_token))()
+        guest_token = await database_sync_to_async(lambda: str(RefreshToken.for_user(guest).access_token))()
+        host_socket = WebsocketCommunicator(application, f"/ws/rooms/{room.code}/")
+        guest_socket = WebsocketCommunicator(application, f"/ws/rooms/{room.code}/")
+        host_connected, _ = await host_socket.connect()
+        guest_connected, _ = await guest_socket.connect()
+        self.assertTrue(host_connected and guest_connected)
+        await host_socket.receive_json_from()
+        await guest_socket.receive_json_from()
+        await host_socket.send_json_to({"type": "auth", "token": host_token})
+        await guest_socket.send_json_to({"type": "auth", "token": guest_token})
+        await host_socket.receive_json_from()
+        await guest_socket.receive_json_from()
+        await host_socket.send_json_to({"type": "game.start"})
+        started = await host_socket.receive_json_from()
+        self.assertEqual(started["status"], "playing")
+        self.assertEqual(started["current_round"], 1)
+        self.assertIsNotNone(started["challenge"])
+        await guest_socket.receive_json_from()
+
+        for round_number in range(1, 6):
+            await host_socket.send_json_to({"type": "round.answer", "survived": round_number % 2 == 1})
+            host_update = await host_socket.receive_json_from()
+            await guest_socket.receive_json_from()
+            if round_number < 5:
+                self.assertEqual(host_update["current_round"], round_number)
+            await guest_socket.send_json_to({"type": "round.answer", "survived": True})
+            host_update = await host_socket.receive_json_from()
+            guest_update = await guest_socket.receive_json_from()
+            if round_number < 5:
+                self.assertEqual(host_update["current_round"], round_number + 1)
+                self.assertIsNotNone(host_update["challenge"])
+            else:
+                self.assertEqual(host_update["status"], "completed")
+                self.assertEqual(guest_update["status"], "completed")
+
+        results = await database_sync_to_async(lambda: list(GameResult.objects.filter(user__in=[host, guest]).order_by("user__username").values_list("user__username", "rounds_survived", "score")))()
+        self.assertEqual(results, [("match_guest", 5, 500), ("match_host", 3, 300)])
+        await host_socket.disconnect()
+        await guest_socket.disconnect()
+
+    async def test_start_requires_five_active_challenges(self):
+        host = await database_sync_to_async(User.objects.create_user)(username="short_deck_host", password="A-strong-password-927!")
+        guest = await database_sync_to_async(User.objects.create_user)(username="short_deck_guest", password="A-strong-password-927!")
+        room = await database_sync_to_async(GameRoom.objects.create)(host=host)
+        await database_sync_to_async(RoomMembership.objects.create)(room=room, user=host, is_ready=True)
+        await database_sync_to_async(RoomMembership.objects.create)(room=room, user=guest, is_ready=True)
+        token = await database_sync_to_async(lambda: str(RefreshToken.for_user(host).access_token))()
+        socket = WebsocketCommunicator(application, f"/ws/rooms/{room.code}/")
+        await socket.connect()
+        await socket.receive_json_from()
+        await socket.send_json_to({"type": "auth", "token": token})
+        await socket.receive_json_from()
+        await socket.send_json_to({"type": "game.start"})
+        error = await socket.receive_json_from()
+        self.assertEqual(error["type"], "room.error")
+        state = await socket.receive_json_from()
+        self.assertEqual(state["status"], "waiting")
+        await socket.disconnect()
