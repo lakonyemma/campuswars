@@ -1,4 +1,4 @@
-from django.db.models import Sum
+from django.db.models import Count, Sum
 from rest_framework import generics, permissions
 from rest_framework.response import Response
 from .models import Challenge, GameResult, PlayerProfile
@@ -61,3 +61,18 @@ class PlayerLeaderboardView(generics.GenericAPIView):
             {"username": row.user.username, "campus_name": row.campus_name, "total_points": row.total_points or 0}
             for row in rows
         ])
+
+
+
+class CampusLeaderboardView(generics.GenericAPIView):
+    permission_classes = (permissions.AllowAny,)
+
+    def get(self, request):
+        rows = (
+            PlayerProfile.objects.exclude(campus_name="")
+            .values("campus_name")
+            .annotate(total_points=Sum("user__game_results__score"), player_count=Count("user_id", distinct=True))
+            .filter(total_points__isnull=False)
+            .order_by("-total_points", "campus_name")[:50]
+        )
+        return Response(list(rows))
