@@ -87,6 +87,7 @@ class RoomMembership(models.Model):
     room = models.ForeignKey(GameRoom, on_delete=models.CASCADE, related_name="memberships")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="room_memberships")
     joined_at = models.DateTimeField(auto_now_add=True)
+    is_ready = models.BooleanField(default=False)
 
     class Meta:
         ordering = ("joined_at",)
