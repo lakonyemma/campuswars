@@ -27,7 +27,7 @@ export async function authenticatedFetch(path: string, init: RequestInit = {}): 
     headers: { "Content-Type": "application/json", ...init.headers, Authorization: `Bearer ${token}` },
   });
 
-  let response = await send(access);
+  const response = await send(access);
   if (response.status !== 401) return response;
 
   const refresh = window.localStorage.getItem(REFRESH_KEY);
