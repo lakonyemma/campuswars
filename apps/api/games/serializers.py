@@ -78,11 +78,13 @@ class GameRoomSerializer(serializers.ModelSerializer):
     host_username = serializers.CharField(source="host.username", read_only=True)
     players = serializers.SerializerMethodField()
     player_count = serializers.SerializerMethodField()
+    ready_players = serializers.SerializerMethodField()
+    current_username = serializers.SerializerMethodField()
 
     class Meta:
         model = GameRoom
-        fields = ("code", "status", "max_players", "host_username", "players", "player_count", "created_at")
-        read_only_fields = ("code", "status", "host_username", "players", "player_count", "created_at")
+        fields = ("code", "status", "max_players", "host_username", "players", "player_count", "ready_players", "current_username", "created_at")
+        read_only_fields = ("code", "status", "host_username", "players", "player_count", "ready_players", "current_username", "created_at")
 
     def validate_max_players(self, value):
         if value < 2 or value > 8:
@@ -94,6 +96,13 @@ class GameRoomSerializer(serializers.ModelSerializer):
 
     def get_player_count(self, room):
         return room.memberships.count()
+
+    def get_ready_players(self, room):
+        return [membership.user.username for membership in room.memberships.select_related("user") if membership.is_ready]
+
+    def get_current_username(self, room):
+        request = self.context.get("request")
+        return request.user.username if request and request.user.is_authenticated else None
 
     def create(self, validated_data):
         from django.db import transaction
