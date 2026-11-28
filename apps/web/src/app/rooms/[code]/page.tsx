@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { getAccessToken } from "@/lib/auth";
@@ -27,6 +27,7 @@ export default function RoomPage() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [socketConnected, setSocketConnected] = useState(false);
+  const socketRef = useRef<WebSocket | null>(null);
 
   const loadRoom = useCallback(async () => {
     try {
@@ -47,11 +48,12 @@ export default function RoomPage() {
     const interval = window.setInterval(() => void loadRoom(), 5000);
     const token = getAccessToken();
     if (!token) {
-      setError("Sign in to connect to this room.");
+      router.push("/account");
       return () => { window.clearTimeout(initial); window.clearInterval(interval); };
     }
     const socketUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/^http/, "ws") ?? "ws://localhost:8000";
     const socket = new WebSocket(socketUrl + "/ws/rooms/" + code + "/");
+    socketRef.current = socket;
     socket.onopen = () => {
       setSocketConnected(true);
       socket.send(JSON.stringify({ type: "auth", token }));
@@ -73,23 +75,17 @@ export default function RoomPage() {
       window.clearInterval(interval);
       window.removeEventListener("beforeunload", closeSocket);
       socket.close();
+      socketRef.current = null;
     };
-  }, [loadRoom, code]);
+  }, [loadRoom, code, router]);
 
   function sendRoomEvent(type: "player.ready" | "game.start", ready?: boolean) {
-    const token = getAccessToken();
-    if (!token) { router.push("/account"); return; }
-    // The room socket authenticates with the current access token on connection.
-    const socketUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/^http/, "ws") ?? "ws://localhost:8000";
-    const socket = new WebSocket(socketUrl + "/ws/rooms/" + code + "/");
-    socket.onopen = () => {
-      socket.send(JSON.stringify({ type: "auth", token }));
-      window.setTimeout(() => {
-        if (type === "player.ready") socket.send(JSON.stringify({ type, ready }));
-        else socket.send(JSON.stringify({ type }));
-        window.setTimeout(() => socket.close(), 500);
-      }, 150);
-    };
+    const socket = socketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      setError("The live room connection is reconnecting. Try again in a moment.");
+      return;
+    }
+    socket.send(JSON.stringify(type === "player.ready" ? { type, ready } : { type }));
   }
 
   async function copyInvite() {
