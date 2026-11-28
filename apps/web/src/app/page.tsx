@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Swords, Trophy, Users, Zap, Gamepad2, Laugh, Brain,
   Crown, Flame, ChevronRight, Play, Sparkles, GraduationCap
@@ -13,6 +14,7 @@ const modes = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState("For you");
   const [showRoom, setShowRoom] = useState(false);
   const [roomCode, setRoomCode] = useState("");
@@ -76,7 +78,7 @@ export default function Home() {
       <section id="arena" className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><div className="text-xs font-black tracking-[.2em] text-violet-300">CHOOSE YOUR CHALLENGE</div><h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Enter the arena</h2><p className="mt-2 text-sm text-slate-400">Play solo to sharpen your skills or bring your crew.</p></div><div className="flex rounded-xl border border-white/10 bg-white/5 p-1">{["For you","All games"].map(tab => <button key={tab} onClick={() => setActiveTab(tab)} className={`rounded-lg px-4 py-2 text-xs font-bold transition ${activeTab === tab ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"}`}>{tab}</button>)}</div></div>
         <div className="grid gap-4 md:grid-cols-3">
-          {modes.filter(m => activeTab === "All games" || m.id === "laugh").map(mode => { const Icon = mode.icon; return <article key={mode.id} className="group rounded-3xl border border-white/10 bg-[#111522]/90 p-5 transition hover:-translate-y-1 hover:border-violet-400/40 hover:bg-[#171d2d]"><div className="flex items-start justify-between"><div className={`grid h-14 w-14 place-items-center rounded-2xl ${mode.tone === "pink" ? "bg-pink-400/15 text-pink-300" : mode.tone === "cyan" ? "bg-cyan-400/15 text-cyan-300" : "bg-violet-400/15 text-violet-300"}`}><Icon size={27}/></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[9px] font-black tracking-wider text-slate-400">{mode.tag}</span></div><h3 className="mt-6 text-xl font-extrabold">{mode.title}</h3><p className="mt-2 min-h-10 text-sm leading-6 text-slate-400">{mode.description}</p><div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4"><span className="text-xs text-slate-500">{mode.players}</span><button disabled={mode.id !== "laugh"} onClick={() => { window.location.href = "/games/dont-laugh"; }} className="inline-flex items-center gap-1 text-sm font-bold text-violet-300 transition hover:text-white disabled:cursor-not-allowed disabled:text-slate-600">{mode.id === "laugh" ? mode.action : mode.action}<ChevronRight size={16}/></button></div></article>})}
+          {modes.filter(m => activeTab === "All games" || m.id === "laugh").map(mode => { const Icon = mode.icon; return <article key={mode.id} className="group rounded-3xl border border-white/10 bg-[#111522]/90 p-5 transition hover:-translate-y-1 hover:border-violet-400/40 hover:bg-[#171d2d]"><div className="flex items-start justify-between"><div className={`grid h-14 w-14 place-items-center rounded-2xl ${mode.tone === "pink" ? "bg-pink-400/15 text-pink-300" : mode.tone === "cyan" ? "bg-cyan-400/15 text-cyan-300" : "bg-violet-400/15 text-violet-300"}`}><Icon size={27}/></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[9px] font-black tracking-wider text-slate-400">{mode.tag}</span></div><h3 className="mt-6 text-xl font-extrabold">{mode.title}</h3><p className="mt-2 min-h-10 text-sm leading-6 text-slate-400">{mode.description}</p><div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4"><span className="text-xs text-slate-500">{mode.players}</span><button disabled={mode.id !== "laugh"} onClick={() => { router.push("/games/dont-laugh"); }} className="inline-flex items-center gap-1 text-sm font-bold text-violet-300 transition hover:text-white disabled:cursor-not-allowed disabled:text-slate-600">{mode.id === "laugh" ? mode.action : mode.action}<ChevronRight size={16}/></button></div></article>})}
         </div>
       </section>
 
