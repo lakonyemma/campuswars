@@ -1,19 +1,23 @@
 databases:
   - name: campuswars-db
-    plan: basic
+    plan: free
+    region: frankfurt
     databaseName: campuswars
     user: campuswars
 
 services:
   - type: keyvalue
     name: campuswars-redis
-    plan: starter
+    plan: free
+    region: frankfurt
     maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
 
   - type: web
     name: campuswars-api
     runtime: docker
-    plan: starter
+    plan: free
+    region: frankfurt
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .
     healthCheckPath: /api/health/
@@ -22,12 +26,6 @@ services:
         generateValue: true
       - key: DJANGO_DEBUG
         value: "false"
-      - key: DJANGO_ALLOWED_HOSTS
-        value: campuswars-api.onrender.com
-      - key: CORS_ALLOWED_ORIGINS
-        sync: false
-      - key: CSRF_TRUSTED_ORIGINS
-        sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: campuswars-db
