@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { authenticatedFetch, getAccessToken } from "@/lib/auth";
 import {
   Swords, Trophy, Users, Zap, Gamepad2, Laugh, Brain,
   Crown, Flame, ChevronRight, Play, Sparkles, GraduationCap
@@ -35,12 +36,21 @@ export default function Home() {
     return () => { active = false; };
   }, []);
 
-  function joinRoom() {
-    if (roomCode.trim().length < 4) {
-      setNotice("Enter a valid room code (at least 4 characters).");
-      return;
-    }
-    setNotice("Room joining will be enabled when the multiplayer service is connected. Your code is ready: " + roomCode.toUpperCase());
+  async function joinRoom() {
+    if (!getAccessToken()) { router.push("/account"); return; }
+    if (roomCode.trim().length !== 6) { setNotice("Enter the six-character room code."); return; }
+    const response = await authenticatedFetch("/api/games/rooms/join/", { method: "POST", body: JSON.stringify({ code: roomCode.trim().toUpperCase() }) });
+    const data = await response.json();
+    if (!response.ok) { setNotice(data.detail ?? "Unable to join this room."); return; }
+    router.push("/rooms/" + data.code);
+  }
+
+  async function createRoom() {
+    if (!getAccessToken()) { router.push("/account"); return; }
+    const response = await authenticatedFetch("/api/games/rooms/", { method: "POST", body: JSON.stringify({ max_players: 8 }) });
+    const data = await response.json();
+    if (!response.ok) { setNotice(data.detail ?? "Unable to create a room."); return; }
+    router.push("/rooms/" + data.code);
   }
 
   return (
@@ -114,7 +124,7 @@ export default function Home() {
 
       {notice && <div role="status" className="fixed bottom-5 left-1/2 z-40 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-violet-300/20 bg-[#1a1d2d] p-4 text-sm text-slate-200 shadow-2xl"><div className="flex items-start justify-between gap-4"><p>{notice}</p><button aria-label="Dismiss" onClick={() => setNotice("")} className="text-slate-400 hover:text-white">✕</button></div></div>}
 
-      {showRoom && <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#151a29] p-6 shadow-2xl"><div className="flex items-center justify-between"><h3 className="text-xl font-black">Join a party room</h3><button onClick={() => {setShowRoom(false);setNotice("");}} className="text-slate-400 hover:text-white">✕</button></div><p className="mt-2 text-sm text-slate-400">Enter the room code shared by your friend.</p><input value={roomCode} onChange={e => setRoomCode(e.target.value)} placeholder="e.g. WARS24" maxLength={8} className="mt-5 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 font-mono text-lg uppercase tracking-[.2em] outline-none focus:border-violet-400"/><button onClick={joinRoom} className="mt-3 w-full rounded-xl bg-violet-600 px-4 py-3 font-bold transition hover:bg-violet-500">Continue</button></div></div>}
+      {showRoom && <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#151a29] p-6 shadow-2xl"><div className="flex items-center justify-between"><h3 className="text-xl font-black">Join a party room</h3><button onClick={() => {setShowRoom(false);setNotice("");}} className="text-slate-400 hover:text-white">✕</button></div><p className="mt-2 text-sm text-slate-400">Enter the room code shared by your friend.</p><input value={roomCode} onChange={e => setRoomCode(e.target.value)} placeholder="e.g. W4RS24" maxLength={6} className="mt-5 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 font-mono text-lg uppercase tracking-[.2em] outline-none focus:border-violet-400"/><button onClick={() => void joinRoom()} className="mt-3 w-full rounded-xl bg-violet-600 px-4 py-3 font-bold transition hover:bg-violet-500">Join room</button><button onClick={() => void createRoom()} className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 font-bold transition hover:bg-white/10">Create a new room</button></div></div>}
     </main>
   );
 }
