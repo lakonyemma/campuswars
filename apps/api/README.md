@@ -33,3 +33,12 @@ The WebSocket consumer is only a connectivity scaffold. Authoritative match stat
 - `GET /api/games/campus-leaderboard/` — public campus totals ranked by accumulated player scores.
 
 All endpoints except registration, token issuance, challenge listing, and the public leaderboard require a valid JWT. The current Don't Laugh game uses self-reported survival; server-side score calculation prevents clients from directly submitting an arbitrary points value, but does not independently detect laughter or verify round outcomes.
+
+
+## Multiplayer room API
+
+- `POST /api/games/rooms/` — create an authenticated party room; optional `max_players` from 2 to 8.
+- `POST /api/games/rooms/join/` — join a waiting room using its six-character `code`.
+- `GET /api/games/rooms/{code}/` — retrieve a room lobby; only members can view it.
+
+Room creation and joining are implemented. The current lobby refreshes by polling every four seconds; synchronized live match state and WebSocket room events are still future work.
